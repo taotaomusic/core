@@ -168,11 +168,28 @@ class DownloadManager {
   }
 
   private emit(): void {
+    // 快照缓存：useSyncExternalStore 的 getSnapshot 要求引用稳定，否则 React 每次比对
+    // 都拿到新数组判定「store 变了」→ 无限重渲染（启动白页根因）。重建后引用不再漂移。
+    this.listSnapshot = this.buildList();
+    this.completedSnapshot = [...this.completed].sort((a, b) => b.finishedAt - a.finishedAt);
     for (const l of this.listeners) l();
   }
 
+  /** list/completedList 的缓存快照，仅在 emit() 时重建（引用稳定）。 */
+  private listSnapshot: DownloadItem[] = [];
+  private completedSnapshot: CompletedItem[] = [];
+
   /** 当前进行中 + 排队 + 暂停 + 失败的任务快照（完成列表单独取）。 */
   list(): DownloadItem[] {
+    return this.listSnapshot;
+  }
+
+  completedList(): CompletedItem[] {
+    return this.completedSnapshot;
+  }
+
+  /** 重建任务列表快照（仅 emit 时调用）。 */
+  private buildList(): DownloadItem[] {
     return this.order
       .filter((id) => this.tasks.has(id))
       .map((id) => {
@@ -189,10 +206,6 @@ class DownloadManager {
           error: t.error,
         };
       });
-  }
-
-  completedList(): CompletedItem[] {
-    return [...this.completed].sort((a, b) => b.finishedAt - a.finishedAt);
   }
 
   removeCompleted(remoteId: string): void {
