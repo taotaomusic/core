@@ -81,6 +81,23 @@ export const AGGREGATED_SOURCES: readonly MusicSource[] = ["tencent", "netease"]
  */
 export type SongKey = { id?: number; mid?: string; type?: number };
 
+/** 波点单曲评论预览。只承载展示字段；评论写入能力不进入音源接口。 */
+export interface UpstreamSongComment {
+  id: string;
+  content: string;
+  userName: string;
+  avatarUrl: string;
+  createdAt: string;
+  likeCount: number;
+  replyCount: number;
+}
+
+/** 单曲评论页的一页只读数据。 */
+export interface UpstreamSongComments {
+  comments: UpstreamSongComment[];
+  total: number;
+}
+
 /**
  * `/search` 流里歌手行（`type: "artist"`）的 data。
  *
@@ -508,6 +525,9 @@ export interface MusicSourceClient {
 
   /** 歌词三件套。没有歌词时抛上游异常，调用方归成 502。 */
   requestLyric(key: SongKey): Promise<RichLyric>;
+
+  /** 单曲评论只读预览。当前只有波点音源实现。 */
+  getSongComments?(musicId: number, page: number, limit: number): Promise<UpstreamSongComments | null>;
 }
 
 /**

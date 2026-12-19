@@ -15,6 +15,7 @@ import type {
   UpstreamArtistDetail,
   UpstreamPlaylistDetail,
   UpstreamSearchPlaylist,
+  UpstreamSongComments,
   UpstreamSongWithExtras,
 } from "./music-source.client";
 import type { MusicSourceCredential } from "./music-source-account.repository";
@@ -393,6 +394,12 @@ export class KuwoClient implements MusicSourceClient, MusicSourceCredentialManag
     const lrc = await client.getLyrics(id);
     if (!lrc) throw ApiErrors.upstream("没有歌词");
     return { lrc, yrc: "", trans: "" };
+  }
+
+  /** 只读读取波点单曲热门评论；评论写入与互动保持未接入。 */
+  async getSongComments(musicId: number, page: number, limit: number): Promise<UpstreamSongComments | null> {
+    const client = await this.clientOf();
+    return client.getSongComments(musicId, page, limit);
   }
 
   /**
