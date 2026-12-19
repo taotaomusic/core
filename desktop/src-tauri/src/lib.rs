@@ -296,7 +296,7 @@ async fn download_file(
             .timeout_read(std::time::Duration::from_secs(60))
             .build();
         let mut headers: HashMap<&str, String> = HashMap::new();
-        if let Some(t) = token.filter(|t| !t.is_blank()) {
+        if let Some(t) = token.filter(|t| !t.trim().is_empty()) {
             headers.insert("Authorization", format!("Bearer {t}"));
         }
         if resume_from > 0 {
