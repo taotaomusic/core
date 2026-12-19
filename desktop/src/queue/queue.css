@@ -1,0 +1,210 @@
+/* 播放队列面板样式（独立于共享 player.css，只作用于 .queuepanel 作用域）。 */
+
+.queuepanel-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 84px;
+  z-index: 60;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--tt-border, #d4d4d8);
+  background: var(--tt-surface, #fff);
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+.queuepanel {
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 64px;
+  width: 340px;
+  max-width: 90vw;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  background: var(--tt-surface, #fff);
+  border-left: 1px solid var(--tt-border, #e4e4e7);
+  box-shadow: -6px 0 24px rgba(0, 0, 0, 0.12);
+}
+
+.queuepanel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--tt-border, #e4e4e7);
+  gap: 8px;
+}
+
+.queuepanel-title {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.queuepanel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.queuepanel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.queuepanel-btn:hover:not(:disabled) {
+  background: var(--tt-hover, rgba(0, 0, 0, 0.06));
+}
+
+.queuepanel-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.queuepanel-btn.on {
+  color: var(--tt-accent, #e11d48);
+}
+
+.queuepanel-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  opacity: 0.6;
+  padding: 24px;
+  text-align: center;
+}
+
+.queuepanel-list {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+}
+
+.queuepanel-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  cursor: grab;
+  user-select: none;
+}
+
+.queuepanel-row:hover {
+  background: var(--tt-hover, rgba(0, 0, 0, 0.05));
+}
+
+.queuepanel-row.current {
+  background: color-mix(in srgb, var(--tt-accent, #e11d48) 10%, transparent);
+}
+
+.queuepanel-row.current .queuepanel-row-name {
+  color: var(--tt-accent, #e11d48);
+  font-weight: 600;
+}
+
+.queuepanel-row.drop-target {
+  box-shadow: inset 0 2px 0 var(--tt-accent, #e11d48);
+}
+
+.queuepanel-row-index {
+  width: 22px;
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.queuepanel-row-cover {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.queuepanel-row-cover-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tt-hover, rgba(0, 0, 0, 0.08));
+  opacity: 0.6;
+}
+
+.queuepanel-row-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+}
+
+.queuepanel-row-name {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queuepanel-row-vip {
+  font-style: normal;
+  font-size: 10px;
+  color: #d97706;
+  border: 1px solid #d97706;
+  border-radius: 3px;
+  padding: 0 3px;
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+
+.queuepanel-row-artist {
+  font-size: 12px;
+  opacity: 0.6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queuepanel-row-remove {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.queuepanel-row:hover .queuepanel-row-remove {
+  opacity: 0.7;
+}
+
+.queuepanel-row-remove:hover {
+  opacity: 1;
+  background: var(--tt-hover, rgba(0, 0, 0, 0.08));
+}

@@ -1,0 +1,135 @@
+/* 下载管理页样式：自包含，不依赖全局组件样式（避免与并行改动冲突）。 */
+
+.dl-page {
+  padding: 16px;
+  color: inherit;
+}
+
+.dl-heading {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.dl-section {
+  margin-bottom: 24px;
+}
+
+.dl-section-title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  opacity: 0.85;
+}
+
+.dl-empty {
+  padding: 16px 8px;
+  font-size: 13px;
+  opacity: 0.55;
+}
+
+.dl-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-radius: 10px;
+}
+
+.dl-row:hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.dl-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.dl-row-title {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-quality {
+  flex: none;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.2);
+}
+
+.dl-row-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  opacity: 0.6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-path {
+  font-family: monospace;
+  font-size: 11px;
+}
+
+.dl-progress {
+  margin-top: 6px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.25);
+  overflow: hidden;
+}
+
+.dl-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: currentColor;
+  transition: width 0.2s ease;
+}
+
+.dl-row-side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dl-status {
+  font-size: 12px;
+  min-width: 48px;
+  text-align: right;
+}
+
+.dl-status-downloading {
+  opacity: 0.9;
+}
+
+.dl-status-failed {
+  color: #e5484d;
+}
+
+.dl-status-completed {
+  color: #30a46c;
+}
+
+.dl-btn {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(127, 127, 127, 0.4);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.dl-btn:hover {
+  background: rgba(127, 127, 127, 0.15);
+}
+
+.dl-btn-danger {
+  border-color: #e5484d;
+  color: #e5484d;
+}

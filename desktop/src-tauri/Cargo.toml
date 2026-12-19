@@ -36,6 +36,8 @@ taotao-crypto-core = { path = "../../crypto-src/core", features = ["antidebug"] 
 # 轻量阻塞 HTTP（握手/取 PSK 用）；json feature 提供 send_json。
 ureq = { version = "2", features = ["tls", "json"] }
 base64 = "0.22"
+# 下载模块：定位系统音乐/用户目录（default_download_dir 命令用）。
+dirs = "5"
 
 [target.'cfg(windows)'.dependencies]
 # 读注册表 HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid 作设备号。

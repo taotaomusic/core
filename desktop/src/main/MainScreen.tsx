@@ -9,14 +9,16 @@ import { PlaylistsPage } from "./PlaylistsPage";
 import { RankingPage } from "./RankingPage";
 import { RecentPage } from "./RecentPage";
 import { SearchPage } from "./SearchPage";
+import { SettingsPage } from "../settings/SettingsPage";
+import { DownloadPage } from "../download/DownloadPage";
 
-type Page = "search" | "ranking" | "playlists" | "recent" | "favorites" | "artist" | "album";
+type Page = "search" | "ranking" | "playlists" | "recent" | "favorites" | "artist" | "album" | "downloads" | "settings";
 
 /** 页面退场动画时长（毫秒），与 App.css 里 .page-exit 的 0.15s 对齐。 */
 const PAGE_EXIT_MS = 150;
 
 /** 导航小图标：16px 线性风格，随文字颜色走（currentColor）。 */
-function NavIcon({ kind }: { kind: "search" | "ranking" | "playlists" | "recent" | "heart" | "logout" }) {
+function NavIcon({ kind }: { kind: "search" | "ranking" | "playlists" | "recent" | "heart" | "logout" | "settings" | "downloads" }) {
   const common = {
     width: 16,
     height: 16,
@@ -28,6 +30,25 @@ function NavIcon({ kind }: { kind: "search" | "ranking" | "playlists" | "recent"
     strokeLinejoin: "round" as const,
     "aria-hidden": true,
   };
+  if (kind === "downloads") {
+    // 向下箭头 + 底部托盘：下载语义
+    return (
+      <svg {...common}>
+        <path d="M12 4v10" />
+        <polyline points="7 10 12 15 17 10" />
+        <path d="M4 19h16" />
+      </svg>
+    );
+  }
+  if (kind === "settings") {
+    // 齿轮：外圈 + 中轴线的极简线性风格（与共享图标集同口径）
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" />
+      </svg>
+    );
+  }
   if (kind === "search") {
     return (
       <svg {...common}>
@@ -185,7 +206,21 @@ export function MainScreen({ onLogout }: { onLogout: () => void }) {
           <NavIcon kind="heart" />
           我的收藏
         </button>
+        <button
+          className={`nav-btn${navActive === "downloads" ? " on" : ""}`}
+          onClick={() => switchPage("downloads")}
+        >
+          <NavIcon kind="downloads" />
+          下载
+        </button>
         <div className="sidenav-spacer" />
+        <button
+          className={`nav-btn${navActive === "settings" ? " on" : ""}`}
+          onClick={() => switchPage("settings")}
+        >
+          <NavIcon kind="settings" />
+          设置
+        </button>
         <button className="nav-btn exit" onClick={onLogout}>
           <NavIcon kind="logout" />
           退出登录
@@ -240,6 +275,18 @@ export function MainScreen({ onLogout }: { onLogout: () => void }) {
           style={{ display: page === "album" || exiting === "album" ? "flex" : "none" }}
         >
           <AlbumPage target={albumTarget} onOpenArtist={openArtist} onBack={backToSearch} />
+        </div>
+        <div
+          className={`page${page === "downloads" ? " page-enter" : ""}${exiting === "downloads" ? " page-exit" : ""}`}
+          style={{ display: page === "downloads" || exiting === "downloads" ? "flex" : "none" }}
+        >
+          <DownloadPage />
+        </div>
+        <div
+          className={`page${page === "settings" ? " page-enter" : ""}${exiting === "settings" ? " page-exit" : ""}`}
+          style={{ display: page === "settings" || exiting === "settings" ? "flex" : "none" }}
+        >
+          <SettingsPage />
         </div>
       </main>
       <PlayerBar />

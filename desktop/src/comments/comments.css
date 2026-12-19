@@ -1,0 +1,173 @@
+/* 歌曲评论面板样式：仅作用于 desktop/src/comments/ 组件，类名以 cs- 前缀隔离。 */
+
+.cs-dialog {
+  position: fixed;
+  inset: auto 0 0 0;
+  margin: 0 auto;
+  max-width: 560px;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--tt-surface, #1c1c1e);
+  color: var(--tt-text, #f2f2f2);
+  border-radius: 16px 16px 0 0;
+  padding: 14px 18px 18px;
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.45);
+  z-index: 60;
+}
+
+.cs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cs-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.cs-close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px 8px;
+  opacity: 0.7;
+}
+
+.cs-close:hover {
+  opacity: 1;
+}
+
+.cs-subtitle {
+  font-size: 12px;
+  opacity: 0.65;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs-empty {
+  padding: 48px 0;
+  text-align: center;
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.cs-empty-hint {
+  font-size: 12px;
+  opacity: 0.6;
+  margin-top: 6px;
+}
+
+.cs-list {
+  flex: 1;
+  overflow-y: auto;
+  margin-top: 12px;
+  padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cs-item-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cs-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.cs-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 14px;
+}
+
+.cs-item-user {
+  flex: 1;
+  min-width: 0;
+}
+
+.cs-user-name {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs-user-time {
+  font-size: 11px;
+  opacity: 0.55;
+  margin-top: 1px;
+}
+
+.cs-likes {
+  font-size: 12px;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+.cs-content {
+  font-size: 14px;
+  line-height: 1.5;
+  margin-top: 6px;
+  padding-left: 40px;
+  word-break: break-word;
+}
+
+.cs-replies {
+  font-size: 12px;
+  opacity: 0.6;
+  margin-top: 4px;
+  padding-left: 40px;
+}
+
+.cs-load-error {
+  font-size: 12px;
+  opacity: 0.7;
+  text-align: center;
+  padding: 8px 0;
+}
+
+.cs-load-more {
+  text-align: center;
+  padding: 8px 0;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.cs-load-more-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 6px 12px;
+}
+
+.cs-load-more-btn:hover {
+  opacity: 0.8;
+  text-decoration: underline;
+}
+
+.cs-list-end {
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.45;
+  padding: 8px 0;
+}

@@ -1,0 +1,330 @@
+/*
+ * 桌面端音效/睡眠定时弹层样式（effects 目录自包含，不改共享 player.css）。
+ * 配色跟随应用文本色 currentColor，与播放器珊瑚色系同源的强调色用 #e0685c。
+ */
+
+.fx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.fx-sheet {
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(640px, calc(100vh - 48px));
+  overflow-y: auto;
+  background: var(--fx-bg, #fff);
+  color: var(--fx-fg, #222);
+  border-radius: 16px 16px 0 0;
+  padding: 16px 20px 24px;
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  .fx-sheet {
+    --fx-bg: #242428;
+    --fx-fg: #f0f0f2;
+  }
+}
+
+.fx-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.fx-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.fx-close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.fx-close:hover {
+  background: rgba(128, 128, 128, 0.15);
+}
+
+.fx-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.8;
+  margin: 14px 0 8px;
+}
+
+.fx-hint {
+  font-size: 12px;
+  opacity: 0.6;
+  margin: 4px 0 8px;
+}
+
+.fx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fx-chip {
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.fx-chip:hover {
+  border-color: #e0685c;
+}
+
+.fx-chip.on {
+  background: #e0685c;
+  border-color: #e0685c;
+  color: #fff;
+}
+
+.fx-chip .fx-chip-desc {
+  display: block;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.fx-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.fx-row-label {
+  font-size: 14px;
+}
+
+.fx-row-label .fx-row-sub {
+  display: block;
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+/* 开关：胶囊滑块 */
+.fx-switch {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  background: rgba(128, 128, 128, 0.35);
+  transition: background 0.15s ease;
+  flex: none;
+}
+
+.fx-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s ease;
+}
+
+.fx-switch.on {
+  background: #e0685c;
+}
+
+.fx-switch.on::after {
+  transform: translateX(18px);
+}
+
+/* EQ 滑条区：十段横排竖向滑条 */
+.fx-eq {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  padding: 8px 2px;
+}
+
+.fx-eq-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* 竖向滑条容器：高度固定，滑条旋转 -90deg 放置 */
+.fx-eq-slider-wrap {
+  height: 140px;
+  width: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fx-eq-slider {
+  /* Radix 竖向滑条：orientation=vertical 时按内容自然布局 */
+  height: 132px;
+  width: 20px;
+  touch-action: none;
+}
+
+.fx-eq-slider .fx-slider-track {
+  position: relative;
+  width: 4px;
+  height: 100%;
+  background: rgba(128, 128, 128, 0.35);
+  border-radius: 999px;
+}
+
+.fx-eq-slider .fx-slider-range {
+  position: absolute;
+  width: 100%;
+  background: #e0685c;
+  border-radius: 999px;
+}
+
+.fx-eq-slider .fx-slider-thumb {
+  position: absolute;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #e0685c;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transform: translateX(-50%);
+  cursor: grab;
+}
+
+.fx-eq-hz {
+  font-size: 10px;
+  opacity: 0.65;
+  white-space: nowrap;
+}
+
+.fx-eq-db {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.fx-curve {
+  height: 48px;
+  margin: 8px 0;
+}
+
+.fx-status {
+  font-size: 12px;
+  margin-top: 8px;
+  opacity: 0.7;
+}
+
+.fx-status.off {
+  color: #e0685c;
+  opacity: 1;
+}
+
+/* 睡眠定时：档位圆钮与剩余时间 */
+.fx-timer-remaining {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin: 6px 0 2px;
+}
+
+.fx-timer-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.fx-timer-btn {
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  background: transparent;
+  color: inherit;
+  border-radius: 12px;
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fx-timer-btn:hover {
+  border-color: #e0685c;
+}
+
+.fx-timer-btn.on {
+  background: #e0685c;
+  border-color: #e0685c;
+  color: #fff;
+}
+
+.fx-timer-cancel {
+  width: 100%;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  background: transparent;
+  color: inherit;
+  border-radius: 12px;
+  padding: 10px 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.fx-timer-cancel:hover {
+  border-color: #e0685c;
+  color: #e0685c;
+}
+
+.fx-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0 0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.fx-check-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(128, 128, 128, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.fx-check-badge.on {
+  background: #e0685c;
+  border-color: #e0685c;
+}
+
+.fx-check-badge.on::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: translateY(-1px) rotate(-45deg);
+}

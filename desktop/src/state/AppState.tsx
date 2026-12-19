@@ -20,6 +20,13 @@ import {
   type PlaylistRecord,
   type Song,
 } from "../api";
+import {
+  registerMediaActionHandlers,
+  setMediaPlaybackState,
+  setMediaPositionState,
+  updateMediaMetadata,
+} from "../main/mediaSession";
+import { attachEffects } from "../effects/effectsEngine";
 
 /** 重复播放模式：off 播完即停；all 列表循环；one 单曲循环。 */
 export type RepeatMode = "off" | "all" | "one";
@@ -319,6 +326,24 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
   const outboxSyncingRef = useRef(false);
 
   const current = index >= 0 && index < queue.length ? queue[index] : null;
+
+  // ---- 系统媒体浮窗（SMTC）：元数据 / 播放态 / 进度 ----
+  // （硬件按钮的 action 注册在 togglePlay/next/prev/seek 定义之后，见下方对应 effect）
+
+  // 换歌时把歌名/歌手/专辑/封面写给系统浮窗；停止播放清空元数据
+  useEffect(() => {
+    updateMediaMetadata(current);
+  }, [current]);
+
+  // 播放态同步给系统浮窗（按钮样式与悬浮卡片）
+  useEffect(() => {
+    setMediaPlaybackState(isPlaying);
+  }, [isPlaying]);
+
+  // 进度同步：每秒 position 变化时更新一次浮窗进度条
+  useEffect(() => {
+    setMediaPositionState(position, duration);
+  }, [position, duration]);
 
   const toast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -690,6 +715,17 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
     setPosition(sec);
   }, []);
 
+  // SMTC 硬件按钮（播放/暂停、上一/下一首、拖进度）回跳到播放控制；控制函数都是稳定
+  // 的 useCallback 引用，依赖变化时重新注册一次即可（覆盖旧 handler）
+  useEffect(() => {
+    registerMediaActionHandlers({
+      onTogglePlay: togglePlay,
+      onNext: () => next(),
+      onPrev: () => prev(),
+      onSeekTo: (sec) => seek(sec),
+    });
+  }, [togglePlay, next, prev, seek]);
+
   /** off → all → one → off */
   const cycleRepeat = useCallback(() => {
     const order: RepeatMode[] = ["off", "all", "one"];
@@ -1008,6 +1044,14 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
     const el = audioRef.current;
     if (el) el.volume = volume;
     // 仅挂载时初始化一次；后续变更由 setVolume 直写元素
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 音效 EQ 引擎：挂载时把 <audio> 元素交给引擎接 BiquadFilter 链（幂等，重复调用安全）。
+  // 必须在首次播放前完成 attach，否则 <audio> 输出不走引擎链路；挂载必然早于任何 playAt
+  useEffect(() => {
+    const el = audioRef.current;
+    if (el) attachEffects(el);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
