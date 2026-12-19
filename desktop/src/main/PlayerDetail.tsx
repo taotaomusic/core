@@ -39,6 +39,8 @@ import {
   IconShare,
 } from "./icons";
 import { LyricsPane } from "./LyricsPane";
+import { CommentsSheet } from "../comments/CommentsSheet";
+import { SoundEffectsSheet } from "../effects/SoundEffectsSheet";
 import "./player.css";
 
 /** 秒 → mm:ss；负数或非有效数字给 --:--。 */
@@ -138,6 +140,9 @@ export function PlayerDetail({
   const [tiersNonce, setTiersNonce] = useState(0);
   // 定时关闭弹窗
   const [sleepOpen, setSleepOpen] = useState(false);
+  // 评论面板与音效面板的开关状态
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [effectsOpen, setEffectsOpen] = useState(false);
   // 队列拖动排序：来源行下标 / 悬停落点行下标（null=未在拖动）
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
@@ -458,9 +463,25 @@ export function PlayerDetail({
                   <IconShare size={15} />
                   {sharing ? "分享中…" : "分享"}
                 </button>
+                <button
+                  className="pd-quick-btn"
+                  title="音效"
+                  onClick={() => setEffectsOpen(true)}
+                >
+                  <IconMusicNote size={15} />
+                  音效
+                </button>
                 <button className="pd-quick-btn" onClick={() => setQualityOpen(true)}>
                   <IconQuality size={15} />
                   {app.activeQuality != null ? labelOfQuality(app.activeQuality) : "音质"}
+                </button>
+                <button
+                  className="pd-quick-btn"
+                  title="评论"
+                  onClick={() => setCommentsOpen(true)}
+                >
+                  <IconMusicNote size={15} />
+                  评论
                 </button>
                 <button className="pd-quick-btn" onClick={() => setShowQueue((v) => !v)}>
                   <IconQueue size={15} />
@@ -673,6 +694,18 @@ export function PlayerDetail({
           </DialogPortal>
         </Dialog>
       )}
+      {/* 评论面板：歌曲 id 优先取数字 id，id<=0 时回退到平台 mid（与安卓 requestSongComments 同规则） */}
+      {current && (
+        <CommentsSheet
+          songId={current.id > 0 ? current.id : (current.mid ?? "")}
+          open={commentsOpen}
+          onClose={() => setCommentsOpen(false)}
+          songTitle={current.title}
+          songArtist={current.artist}
+        />
+      )}
+      {/* 音效面板：EQ 预设与十段调节，作用于全局 audio 元素 */}
+      {effectsOpen && <SoundEffectsSheet onClose={() => setEffectsOpen(false)} />}
     </div>
   );
 }

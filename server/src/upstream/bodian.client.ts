@@ -1596,6 +1596,49 @@ export class BodianClient {
     };
   }
 
+  /**
+   * 单曲热门评论只读预览：`comments/v3/hot`。
+   * 端点来自波点 5.9.1 APK 的评论数据服务；评论写入、点赞与回复都不在此接入。
+   */
+  async getSongComments(musicId: number, page: number = 1, size: number = 20): Promise<{
+    comments: Array<{
+      id: string;
+      content: string;
+      userName: string;
+      avatarUrl: string;
+      createdAt: string;
+      likeCount: number;
+      replyCount: number;
+    }>;
+    total: number;
+  } | null> {
+    const d = await this.signedGet(`${BASE_URL}comments/v3/hot`, { musicId, pn: page, rn: size });
+    if (Number(d.code) !== 200 || !d.data) return null;
+
+    const data = d.data;
+    const candidates = [data.comments, data.hotComments, data.commentList, data.list, data.resultList, data.records]
+      .find(Array.isArray) as any[] | undefined;
+    const comments = (candidates ?? []).flatMap((item, index) => {
+      if (!item || typeof item !== "object") return [];
+      const content = String(item.content ?? item.commentContent ?? item.commentText ?? item.comment ?? item.text ?? "").trim();
+      if (!content) return [];
+      const user = item.commentorInfo ?? item.userInfo ?? item.user ?? {};
+      return [{
+        id: String(item.commentId ?? item.id ?? `${musicId}-${page}-${index}`),
+        content,
+        userName: String(item.commentorName ?? item.userName ?? item.nickname ?? item.nickName ?? user.name ?? user.nickname ?? "波点用户"),
+        avatarUrl: this.httpsImage(item.commentorIcon ?? item.userIcon ?? item.avatarUrl ?? item.headImg ?? user.avatar ?? user.pic ?? ""),
+        createdAt: String(item.createTime ?? item.time ?? item.timeStr ?? ""),
+        likeCount: Number(item.likeCount ?? item.likeNum ?? item.praiseCount ?? item.praisedCount) || 0,
+        replyCount: Number(item.replyCount ?? item.replyNum) || 0,
+      }];
+    });
+    return {
+      comments,
+      total: Number(data.total ?? data.totalNum ?? data.commentTotal ?? data.comment_count ?? d.total) || comments.length,
+    };
+  }
+
   // ---------- 音频与歌词 ----------
 
   async getMusicInfo(musicId: number | string): Promise<MusicInfo | null> {

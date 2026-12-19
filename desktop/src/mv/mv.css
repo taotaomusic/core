@@ -1,0 +1,265 @@
+/* MV 播放页样式：全屏黑底浮层，对齐安卓端 MvPlayerPage 的沉浸式观感。 */
+
+.mv-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #000;
+  overflow: hidden;
+  color: #fff;
+  user-select: none;
+}
+
+/* 封面模糊打底：低透明度清晰封面 + 深色遮罩 */
+.mv-backdrop {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(48px);
+  opacity: 0.4;
+  pointer-events: none;
+}
+.mv-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.mv-column {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+/* 顶栏 */
+.mv-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 4px;
+  flex: none;
+}
+.mv-topbar-title {
+  flex: 1;
+  text-align: center;
+  font-weight: 700;
+  font-size: 16px;
+}
+.mv-topbar-spacer {
+  width: 40px;
+}
+.mv-icon-btn {
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  padding: 6px 10px;
+  cursor: pointer;
+  opacity: 0.9;
+}
+.mv-icon-btn:hover {
+  opacity: 1;
+}
+
+/* 视频区 */
+.mv-video-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.mv-video-frame {
+  position: relative;
+  width: min(100%, calc((100vh - 220px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  background: #101010;
+  overflow: hidden;
+}
+.mv-video-frame.mv-video-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mv-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #101010;
+  display: block;
+}
+
+.mv-center-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 14px;
+  background: rgba(16, 16, 16, 0.45);
+  pointer-events: none;
+}
+.mv-center-status > * {
+  pointer-events: auto;
+}
+.mv-retry-btn {
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  color: #ffb4a2;
+  font-size: 13px;
+  padding: 5px 18px;
+  cursor: pointer;
+}
+.mv-retry-btn:hover {
+  border-color: #ffb4a2;
+}
+.mv-center-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 24px;
+  cursor: pointer;
+}
+.mv-center-play:hover {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+/* 控制层 */
+.mv-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 24px 16px 10px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mv-progress-row,
+.mv-buttons-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mv-time {
+  font-size: 11px;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  min-width: 38px;
+  text-align: center;
+}
+.mv-progress,
+.mv-volume {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.35);
+  outline: none;
+  cursor: pointer;
+}
+.mv-progress {
+  flex: 1;
+}
+.mv-volume {
+  width: 90px;
+}
+.mv-progress::-webkit-slider-thumb,
+.mv-volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffb4a2;
+  border: none;
+}
+.mv-progress:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.mv-chip {
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 12px;
+  padding: 4px 6px;
+  cursor: pointer;
+  opacity: 0.9;
+}
+.mv-chip:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.mv-chip-active {
+  color: #ffb4a2;
+}
+.mv-flex {
+  flex: 1;
+}
+.mv-volume-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mv-volume-icon {
+  font-size: 14px;
+  opacity: 0.9;
+}
+
+/* 视频下方信息区 */
+.mv-info {
+  flex: none;
+  padding: 10px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.mv-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.mv-title {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mv-badge {
+  flex: none;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+.mv-artist {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}

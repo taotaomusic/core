@@ -1145,7 +1145,7 @@ async function main() {
   const audio = await fetch(`${base}/api/v1/songs/97773/play?quality=10`, { headers: { authorization: `Bearer ${token}`, range: "bytes=0-2047" } });
   const head = Buffer.from(await audio.arrayBuffer());
   check("带 Range 返回 206（新增能力）", audio.status === 206, `实际 ${audio.status}`);
-  check("回写了 content-range", !!audio.headers.get("content-range"), audio.headers.get("content-range"));
+  check("回写了 content-range", !!audio.headers.get("content-range"), audio.headers.get("content-range"), { status: audio.status });
   check("拿到的是音频字节", head.length > 0, `${head.length} 字节`);
 
   // 带上 Range 只是防御：万一将来播放接口真的裸奔了，这条断言会失败但不必把整首歌拉下来。
@@ -1431,6 +1431,7 @@ async function main() {
     "取址 data.url 是非空字符串",
     typeof openLinkBody.data?.url === "string" && openLinkBody.data.url.length > 0,
     typeof openLinkBody.data?.url,
+    { status: openLink.status, code: openLinkBody.code },
   );
 
   // ---- 回归：开放端点不能改写内部 401 语义 ----
@@ -1877,26 +1878,30 @@ async function main() {
   );
 
   section("解析播放地址与音质列表");
-  const linked = await (await fetch(`${base}/api/v1/songs/97773/link?quality=10`, {
+  const linkResp = await fetch(`${base}/api/v1/songs/97773/link?quality=10`, {
     headers: { authorization: `Bearer ${token}` },
-  })).json();
-  check("/link 返回 code 0", linked.code === 0, JSON.stringify(linked).slice(0, 140));
+  });
+  const linked = await linkResp.json().catch(() => ({}));
+  check("/link 返回 code 0", linked.code === 0, JSON.stringify(linked).slice(0, 140), { status: linkResp.status, code: linked.code });
   // 音频要由客户端直拉 QQ 的 CDN，服务器只负责解析。
   check(
     "/link 给出的是上游直链",
     (linked.data?.url ?? "").includes("qqmusic.qq.com"),
     (linked.data?.url ?? "").slice(0, 60),
+    { status: linkResp.status, code: linked.code },
   );
-  check("/link 带实际档位与 kbps", typeof linked.data?.quality === "number" && !!linked.data?.kbps, JSON.stringify(linked.data));
+  check("/link 带实际档位与 kbps", typeof linked.data?.quality === "number" && !!linked.data?.kbps, JSON.stringify(linked.data), { status: linkResp.status, code: linked.code });
 
   // 这首歌没有杜比档（/song/info 里 size 为 0），必须降级而不是报错。
-  const downgraded = await (await fetch(`${base}/api/v1/songs/97773/link?quality=12`, {
+  const downgradeResp = await fetch(`${base}/api/v1/songs/97773/link?quality=12`, {
     headers: { authorization: `Bearer ${token}` },
-  })).json();
+  });
+  const downgraded = await downgradeResp.json().catch(() => ({}));
   check(
     "请求不存在的档位会降级并标记 fallback",
     downgraded.code === 0 && downgraded.data?.fallback === true && downgraded.data?.quality < 12,
     JSON.stringify(downgraded.data),
+    { status: downgradeResp.status, code: downgraded.code },
   );
 
   // 业务失败绝不能借用 401：那会触发客户端续期重放，二次失败把用户踢回登录页。

@@ -927,6 +927,36 @@ export class MusicController {
   }
 
   /**
+   * 波点单曲评论只读预览。请求只转发热门评论列表，不提供发表评论、点赞或回复入口。
+   */
+  @Get("songs/:id/comments")
+  async songComments(
+    @Param("id", ParseIntPipe) id: number,
+    @Query("page") page?: string,
+    @Query("num") num?: string,
+    @Query("source") source?: string,
+  ) {
+    const selectedSource = this.detailSourceOf(source);
+    const client = this.registry.of(selectedSource);
+    if (!client.getSongComments) {
+      throw ApiErrors.badRequest(4007, `${client.displayName}暂不支持歌曲评论`);
+    }
+    const resolvedPage = this.positiveIntOr(page, 1);
+    const resolvedNum = Math.min(MAX_PAGE_SIZE, this.positiveIntOr(num, 20));
+    const detail = await client.getSongComments(this.detailIdOf(String(id), "歌曲"), resolvedPage, resolvedNum);
+    if (!detail) throw ApiErrors.upstream("歌曲评论暂不可用");
+    return {
+      comments: detail.comments,
+      meta: {
+        page: resolvedPage,
+        num: resolvedNum,
+        total: detail.total,
+        hasMore: resolvedPage * resolvedNum < detail.total,
+      },
+    };
+  }
+
+  /**
    * 拼装 `audioUrl` 的基地址。
    * 优先用配置的对外地址，未配置时按请求推导 —— 与安装包下载地址同一套逻辑。
    */

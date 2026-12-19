@@ -1,0 +1,196 @@
+/* 设置中心样式（desktop/src/settings/settings.css）。
+   只新建文件，不改 App.css：深色主题通过 :root[data-theme="dark"] 覆盖
+   App.css :root 里的同名浅色变量实现，切换由 settingsStore 写根属性。 */
+
+/* ---- 深色主题变量集：与 App.css 浅色变量同名对齐，色值取深色等价 ---- */
+:root[data-theme="dark"] {
+  --coral: #fa5e5b;
+  --coral-dark: #e04d4a;
+  --coral-tint: rgba(250, 94, 91, 0.16);
+  --coral-tint-soft: rgba(250, 94, 91, 0.08);
+  --bg: #16141a;
+  --surface: #221f28;
+  --text: #eceaf0;
+  --muted: #9a97a4;
+  --border: #35313e;
+  --err: #ff6b6b;
+  --err-bg: rgba(211, 51, 51, 0.18);
+  --ok: #4ade80;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.55);
+}
+
+/* ---- 设置页骨架 ---- */
+.st-page {
+  padding: 24px 28px 48px;
+  overflow-y: auto;
+  height: 100%;
+  box-sizing: border-box;
+}
+.st-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 18px;
+}
+.st-group {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 6px 18px;
+  margin-bottom: 16px;
+  max-width: 640px;
+  box-shadow: var(--shadow-sm);
+}
+.st-group-label {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 10px 2px 4px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.st-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.st-group .st-row:last-child {
+  border-bottom: 0;
+}
+.st-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.st-row-name {
+  font-size: 14px;
+  color: var(--text);
+}
+.st-row-desc {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 选择框 / 输入框：沿用现有变量，视觉对齐全局风格 */
+.st-select,
+.st-input {
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  outline: none;
+  flex: none;
+}
+.st-select:focus,
+.st-input:focus {
+  border-color: var(--coral);
+}
+.st-input {
+  width: 220px;
+}
+.st-input::placeholder {
+  color: var(--muted);
+}
+
+/* 开关（自绘，配色与 ui-checkbox 的珊瑚色勾选态一致） */
+.st-switch {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s, border-color 0.15s;
+  outline: none;
+}
+.st-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s, background 0.15s;
+}
+.st-switch[data-on="true"] {
+  background: var(--coral);
+  border-color: var(--coral);
+}
+.st-switch[data-on="true"]::after {
+  transform: translateX(18px);
+  background: #fff;
+}
+
+/* 分段选择（外观三态） */
+.st-seg {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  flex: none;
+}
+.st-seg button {
+  font-size: 12px;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.st-seg button + button {
+  border-left: 1px solid var(--border);
+}
+.st-seg button[data-active="true"] {
+  background: var(--coral-tint);
+  color: var(--coral);
+  font-weight: 600;
+}
+
+/* 关于区 */
+.st-btn {
+  font-size: 13px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.st-btn:hover:not(:disabled) {
+  border-color: var(--coral);
+  color: var(--coral);
+}
+.st-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.st-check-result {
+  font-size: 12px;
+  margin-top: 8px;
+  color: var(--muted);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.st-check-result[data-kind="ok"] {
+  color: var(--ok);
+}
+.st-check-result[data-kind="warn"] {
+  color: var(--coral);
+}
+.st-check-result[data-kind="err"] {
+  color: var(--err);
+}

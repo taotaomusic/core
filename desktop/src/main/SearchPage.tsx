@@ -23,6 +23,7 @@ import type { AlbumTarget } from "./AlbumPage";
 import type { ArtistTarget } from "./ArtistPage";
 import { useApp } from "../state/AppState";
 import { SongList } from "./SongList";
+import { MvPlayerPage } from "../mv/MvPlayerPage";
 import {
   addHistory,
   clearHistory,
@@ -96,7 +97,7 @@ export function SearchPage({
   onOpenArtist: (target: ArtistTarget) => void;
   onOpenAlbum: (target: AlbumTarget) => void;
 }) {
-  const { toast } = useApp();
+  const { toast, isPlaying, togglePlay } = useApp();
   const [keyword, setKeyword] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
   const [history, setHistory] = useState<string[]>(() => loadHistory());
@@ -116,6 +117,8 @@ export function SearchPage({
   const [tab, setTab] = useState<SearchTab>("all");
   // 搜索代次：每次提交搜索 +1，作为歌手/专辑/歌单/视频/歌词分页流的 remount key（新搜索即清空重置）
   const [searchEpoch, setSearchEpoch] = useState(0);
+  // 当前打开的 MV（null=未打开）：从视频标签的卡片进入，全屏浮层播放
+  const [mv, setMv] = useState<{ id: number; name?: string; artist?: string } | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const genRef = useRef(0); // 搜索代次计数：旧响应不得覆盖新结果
@@ -594,8 +597,10 @@ export function SearchPage({
                   <VideoCard
                     video={v}
                     onOpen={() => {
-                      // 点视频 = 播该歌的 MV，但桌面端无 mvSong/playMv 播放能力，先以提示兜底。
-                      toast("桌面端暂不支持播放 MV");
+                      // 点视频 = 播该歌的 MV：打开全屏浮层；音频与视频互斥（对齐安卓路由层互斥），
+                      // 打开时若音频在播则先暂停，关闭后由用户自行恢复
+                      setMv({ id: v.id, name: v.mvName || v.name, artist: v.artist });
+                      if (isPlaying) togglePlay();
                     }}
                   />
                 )}
@@ -619,6 +624,15 @@ export function SearchPage({
           </>
         )}
       </div>
+      {/* MV 全屏浮层：portal 式 fixed 层，挂在搜索页根节点内即可覆盖整个窗口 */}
+      {mv && (
+        <MvPlayerPage
+          mvId={mv.id}
+          fallbackTitle={mv.name}
+          fallbackArtist={mv.artist}
+          onClose={() => setMv(null)}
+        />
+      )}
     </div>
   );
 }
