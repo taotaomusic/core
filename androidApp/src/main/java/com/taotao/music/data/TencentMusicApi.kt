@@ -2,8 +2,8 @@ package com.taotao.music.data
 
 import com.taotao.music.AppHttp
 import com.taotao.music.data.im.ImConversationSync
-import com.taotao.music.crypto.CryptoTransport
 import com.taotao.music.crypto.CryptoConnectionException
+import com.taotao.music.crypto.CryptoTransport
 import com.taotao.music.model.AudioQuality
 import com.taotao.music.model.Song
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +87,23 @@ class TencentMusicApi(
     data class FavoriteLibrary(val ids: Set<String>, val songs: List<Song>)
     /** 服务端生成的稳定分享短链；客户端只负责交给系统分享面板。 */
     data class SongShare(val token: String, val url: String)
+    /** 波点单曲评论，只读用于播放器评论预览。 */
+    data class SongComment(
+        val id: String,
+        val content: String,
+        val userName: String,
+        val avatarUrl: String,
+        val createdAt: String,
+        val likeCount: Int,
+        val replyCount: Int,
+    )
+    data class SongCommentsPage(
+        val comments: List<SongComment>,
+        val page: Int,
+        val num: Int,
+        val total: Int,
+        val hasMore: Boolean,
+    )
     data class MvInfo(
         val mid: String,
         val name: String,
@@ -1317,6 +1334,45 @@ class TencentMusicApi(
         }
     }
 
+    /** 读取波点歌曲评论；该接口只拉取列表，客户端不包含评论发布或互动操作。 */
+    fun requestSongComments(song: Song, page: Int = 1, num: Int = 20): SongCommentsPage {
+        val id = song.remoteId?.takeIf { it > 0L } ?: throw IllegalArgumentException("歌曲缺少有效 ID")
+        require(song.source == SEARCH_SOURCE_KUWO) { "仅支持查看波点歌曲评论" }
+        val source = encode(song.source)
+        return authorized("/api/v1/songs/$id/comments?source=$source&page=$page&num=$num") { bytes ->
+            val root = JSONObject(String(bytes, Charsets.UTF_8))
+            check(root.optInt("code") == 0) { root.optString("message", "获取评论失败") }
+            val data = root.optJSONObject("data") ?: JSONObject()
+            val meta = data.optJSONObject("meta") ?: JSONObject()
+            val rows = data.optJSONArray("comments") ?: JSONArray()
+            val comments = buildList {
+                for (index in 0 until rows.length()) {
+                    val row = rows.optJSONObject(index) ?: continue
+                    val content = row.optString("content").trim()
+                    if (content.isBlank()) continue
+                    add(
+                        SongComment(
+                            id = row.optString("id", "${id}-$index"),
+                            content = content,
+                            userName = row.optString("userName", "波点用户"),
+                            avatarUrl = row.optString("avatarUrl"),
+                            createdAt = row.optString("createdAt"),
+                            likeCount = row.optInt("likeCount"),
+                            replyCount = row.optInt("replyCount"),
+                        ),
+                    )
+                }
+            }
+            SongCommentsPage(
+                comments = comments,
+                page = meta.optInt("page", page),
+                num = meta.optInt("num", num),
+                total = meta.optInt("total", comments.size),
+                hasMore = meta.optBoolean("hasMore"),
+            )
+        }
+    }
+
     fun login(username: String, password: String): TokenPair = authenticate("/api/v1/auth/login", username, password)
     fun register(username: String, password: String, email: String, verificationCode: String): TokenPair =
         authenticate("/api/v1/auth/register", username, password, email, verificationCode)
@@ -1705,6 +1761,7 @@ class TencentMusicApi(
         // 额外一次余量给 409 重握手：401 续期 + 409 重握手最多各一次。
         repeat(MAX_AUTH_ATTEMPTS + 1) {
             // 强制加密：封帧失败不回退明文，直接抛错（服务端也会拒绝明文）。
+            // transport.seal 返回不可空 Sealed（CryptoTransport.kt:65），无需 elvis 防御。
             val sealed = transport.seal(method, path, body ?: ByteArray(0))
 
             val connection = open(path, method, token).apply {
@@ -1733,6 +1790,7 @@ class TencentMusicApi(
                     // 204 / 无返回值端点的响应体为空（HTTP 语义禁止 204 带体，服务端想
                     // 封帧也发不出去），明文就是空字节，不能再送去解密。
                     val plaintext = if (frame.isEmpty()) ByteArray(0) else {
+                        // openResponse 解密失败返回 null，抛与传输层一致的连接异常。
                         transport.openResponse(method, path, frame)
                             ?: throw CryptoConnectionException()
                     }

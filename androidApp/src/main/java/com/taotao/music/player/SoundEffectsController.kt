@@ -82,6 +82,10 @@ class SoundEffectsController(context: Context, private val onStatusChanged: (Sou
         audioProcessor.parameters = StereoEffectsParameters(
             enabled = settings.enabled,
             gains = settings.bandGains,
+            equalizerEnabled = settings.equalizerEnabled,
+            bassEnabled = settings.bassEnabled,
+            spatialEnabled = settings.spatialEnabled,
+            reverbEnabled = settings.reverbEnabled,
             bassStrength = settings.bassStrength,
             spatialStrength = settings.spatialStrength,
             reverbStrength = settings.reverbStrength,

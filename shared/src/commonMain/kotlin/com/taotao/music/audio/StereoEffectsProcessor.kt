@@ -12,6 +12,10 @@ import kotlin.math.sqrt
 data class StereoEffectsParameters(
     val enabled: Boolean = false,
     val gains: List<Int> = List(10) { 0 },
+    val equalizerEnabled: Boolean = true,
+    val bassEnabled: Boolean = true,
+    val spatialEnabled: Boolean = true,
+    val reverbEnabled: Boolean = true,
     val bassStrength: Int = 0,
     val spatialStrength: Int = 0,
     val reverbStrength: Int = 0,
@@ -44,15 +48,19 @@ class StereoEffectsProcessor(val sampleRate: Int, val channelCount: Int) {
     /** 十段标准倍频程控制点；低采样率下超过可用频率的控制点自动旁路。 */
     fun updateParameters(parameters: StereoEffectsParameters) {
         val gains = IntArray(FREQUENCIES.size) { index ->
-            if (FREQUENCIES[index] < sampleRate * 0.45) {
+            if (parameters.equalizerEnabled && FREQUENCIES[index] < sampleRate * 0.45) {
                 (parameters.gains.getOrNull(index) ?: 0).coerceIn(-1_200, 1_200)
             } else {
                 0
             }
         }
-        val bass = parameters.bassStrength.coerceIn(0, 1_000)
-        val spatial = if (channelCount == 2) parameters.spatialStrength.coerceIn(0, 1_000) else 0
-        val reverb = parameters.reverbStrength.coerceIn(0, 1_000)
+        val bass = if (parameters.bassEnabled) parameters.bassStrength.coerceIn(0, 1_000) else 0
+        val spatial = if (parameters.spatialEnabled && channelCount == 2) {
+            parameters.spatialStrength.coerceIn(0, 1_000)
+        } else {
+            0
+        }
+        val reverb = if (parameters.reverbEnabled) parameters.reverbStrength.coerceIn(0, 1_000) else 0
         val active = parameters.enabled && (gains.any { it != 0 } || bass != 0 || spatial != 0 || reverb != 0)
         if (!active) {
             bypassed = true

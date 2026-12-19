@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -132,6 +133,7 @@ internal fun PlayerDetailPage(
     // 解析结果按原文缓存，避免每帧进度变化都重新解析整段歌词。
     val lyric = remember(lyricText, lyricWords) { LyricParser.parse(lyricText, lyricWords) }
     var showQueue by remember { mutableStateOf(false) }
+    var showComments by remember { mutableStateOf(false) }
     // 封面皮肤：进入页面读一次本地偏好；切换即时生效并异步写回 SharedPreferences。
     val context = LocalContext.current
     val skinStore = remember { CoverSkinStore(context) }
@@ -367,7 +369,7 @@ internal fun PlayerDetailPage(
                         Icon(
                             Icons.Default.GraphicEq,
                             "播放音效",
-                            tint = if (audioPlayer.soundEffectsSettings.enabled) TaotaoCoral else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (audioPlayer.soundEffectsSettings.hasActiveEffects) TaotaoCoral else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     // 已下载的歌不提供可点却无效果的下载入口，只留一个对勾说明在放本地文件。
@@ -380,6 +382,11 @@ internal fun PlayerDetailPage(
                     }
                     IconButton(onClick = onShare) {
                         Icon(Icons.Default.Share, "分享歌曲", tint = TaotaoCoral)
+                    }
+                    if (song.source == TencentMusicApi.SEARCH_SOURCE_KUWO && song.remoteId?.let { it > 0L } == true) {
+                        IconButton(onClick = { showComments = true }) {
+                            Icon(Icons.Default.ChatBubbleOutline, "查看评论", tint = TaotaoCoral)
+                        }
                     }
                     if (song.source == TencentMusicApi.SEARCH_SOURCE_KUWO && song.remoteId?.let { it > 0L } == true) {
                         // MV 拉取与播放都交给独立的 MV 播放页，这里只负责跳转。
@@ -442,6 +449,13 @@ internal fun PlayerDetailPage(
             // 队列里的歌与头部一样可跳歌手 / 专辑主页（状态层会先收起详情页再开目标页）。
             onOpenArtistPage = onOpenArtist,
             onOpenAlbumPage = onOpenAlbum,
+        )
+    }
+    if (showComments) {
+        SongCommentsSheet(
+            song = song,
+            musicApi = musicApi,
+            onDismiss = { showComments = false },
         )
     }
 }

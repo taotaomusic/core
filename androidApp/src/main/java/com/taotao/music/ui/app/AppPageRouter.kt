@@ -677,7 +677,7 @@ private fun SettingsPageRoute(state: TaotaoAppState) {
         onPickPlaybackQuality = { state.qualitySheet = QualitySheetKind.PLAYBACK_DEFAULT },
         onPickDownloadQuality = { state.qualitySheet = QualitySheetKind.DOWNLOAD_DEFAULT },
         onOpenSleepTimer = { state.showSleepTimerDialog = true },
-        soundEffectsLabel = if (state.audioPlayer.soundEffectsSettings.enabled) {
+        soundEffectsLabel = if (state.audioPlayer.soundEffectsSettings.hasActiveEffects) {
             state.audioPlayer.soundEffectsSettings.preset.label
         } else {
             "关闭"

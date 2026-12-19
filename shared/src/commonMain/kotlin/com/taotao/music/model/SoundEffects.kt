@@ -42,14 +42,37 @@ enum class SoundEffectScene(val label: String, val description: String) {
     WARM("温暖轻柔", "柔和高频与轻低音");
 
     fun applyTo(settings: SoundEffectsSettings): SoundEffectsSettings {
-        val base = settings.copy(enabled = true, bassStrength = 0, spatialStrength = 0, reverbStrength = 0)
+        // 场景只选择并启用相关子效果；总开关由用户单独控制，切场景不会突然改变播放中的声音。
+        val base = settings.copy(
+            equalizerEnabled = false,
+            bassEnabled = false,
+            spatialEnabled = false,
+            reverbEnabled = false,
+            bassStrength = 0,
+            spatialStrength = 0,
+            reverbStrength = 0,
+        )
         return when (this) {
             ORIGINAL -> base.copy(preset = SoundEffectPreset.ORIGINAL)
-            CLEAR_VOCAL -> base.copy(preset = SoundEffectPreset.VOCAL)
-            DEEP_BASS -> base.copy(preset = SoundEffectPreset.BASS, bassStrength = 300)
-            WIDE -> base.copy(preset = SoundEffectPreset.ORIGINAL, spatialStrength = 500)
-            LIVE -> base.copy(preset = SoundEffectPreset.POP, spatialStrength = 300, reverbStrength = 200)
+            CLEAR_VOCAL -> base.copy(preset = SoundEffectPreset.VOCAL, equalizerEnabled = true)
+            DEEP_BASS -> base.copy(
+                preset = SoundEffectPreset.BASS,
+                equalizerEnabled = true,
+                bassEnabled = true,
+                bassStrength = 300,
+            )
+            WIDE -> base.copy(preset = SoundEffectPreset.ORIGINAL, spatialEnabled = true, spatialStrength = 500)
+            LIVE -> base.copy(
+                preset = SoundEffectPreset.POP,
+                equalizerEnabled = true,
+                spatialEnabled = true,
+                reverbEnabled = true,
+                spatialStrength = 300,
+                reverbStrength = 200,
+            )
             WARM -> base.copy(preset = SoundEffectPreset.CUSTOM,
+                equalizerEnabled = true,
+                bassEnabled = true,
                 customGains = listOf(100, 200, 150, 50, 0, 0, -50, -100, -200, -250), bassStrength = 100)
         }
     }
@@ -57,6 +80,8 @@ enum class SoundEffectScene(val label: String, val description: String) {
     fun matches(settings: SoundEffectsSettings): Boolean {
         val target = applyTo(settings)
         return settings.preset == target.preset && settings.bandGains == target.bandGains &&
+            settings.equalizerEnabled == target.equalizerEnabled && settings.bassEnabled == target.bassEnabled &&
+            settings.spatialEnabled == target.spatialEnabled && settings.reverbEnabled == target.reverbEnabled &&
             settings.bassStrength == target.bassStrength && settings.spatialStrength == target.spatialStrength &&
             settings.reverbStrength == target.reverbStrength
     }
@@ -65,6 +90,10 @@ enum class SoundEffectScene(val label: String, val description: String) {
 /** 音效是设备偏好，与账号、单首歌曲的播放音质相互独立；默认关闭。 */
 data class SoundEffectsSettings(
     val enabled: Boolean = false,
+    val equalizerEnabled: Boolean = true,
+    val bassEnabled: Boolean = true,
+    val spatialEnabled: Boolean = true,
+    val reverbEnabled: Boolean = true,
     val preset: SoundEffectPreset = SoundEffectPreset.ORIGINAL,
     val customGains: List<Int> = List(SoundEffectFrequenciesHz.size) { 0 },
     val bassStrength: Int = 0,
@@ -73,6 +102,18 @@ data class SoundEffectsSettings(
 ) {
     val bandGains: List<Int>
         get() = if (preset == SoundEffectPreset.CUSTOM) normalizedCustomGains() else preset.gains
+
+    /** 总开关打开时，当前实际参与处理的子效果数量。 */
+    val activeEffectCount: Int
+        get() = if (!enabled) 0 else listOf(
+            equalizerEnabled && bandGains.any { it != 0 },
+            bassEnabled && bassStrength > 0,
+            spatialEnabled && spatialStrength > 0,
+            reverbEnabled && reverbStrength > 0,
+        ).count { it }
+
+    /** 仅当总开关和至少一个非零子效果同时启用时，播放器徽标才显示为生效。 */
+    val hasActiveEffects: Boolean get() = activeEffectCount > 0
 
     fun normalized(): SoundEffectsSettings = copy(
         customGains = normalizedCustomGains(),
