@@ -27,13 +27,21 @@ class SoundEffectsTest {
     fun `场景预设一起配置十段频响与空间效果`() {
         val baseline = SoundEffectsSettings(enabled = false)
         val wide = SoundEffectScene.WIDE.applyTo(baseline)
-        assertTrue(wide.enabled)
+        // 场景只配置子效果，不改总开关：切场景不会突然改变播放中的声音。
+        assertFalse(wide.enabled)
+        assertTrue(wide.spatialEnabled)
         assertEquals(500, wide.spatialStrength)
         assertTrue(SoundEffectScene.WIDE.matches(wide))
-        assertEquals(200, SoundEffectScene.LIVE.applyTo(baseline).reverbStrength)
-        assertEquals(300, SoundEffectScene.LIVE.applyTo(baseline).spatialStrength)
-        assertEquals(0, SoundEffectScene.ORIGINAL.applyTo(baseline).reverbStrength)
-        assertEquals(0, SoundEffectScene.ORIGINAL.applyTo(baseline).spatialStrength)
+        val live = SoundEffectScene.LIVE.applyTo(baseline)
+        assertEquals(200, live.reverbStrength)
+        assertEquals(300, live.spatialStrength)
+        assertTrue(live.equalizerEnabled)
+        assertTrue(live.reverbEnabled)
+        val original = SoundEffectScene.ORIGINAL.applyTo(baseline)
+        assertEquals(0, original.reverbStrength)
+        assertEquals(0, original.spatialStrength)
+        // ORIGINAL 复位全部子效果：任何子效果都不再参与处理。
+        assertFalse(original.equalizerEnabled || original.bassEnabled || original.spatialEnabled || original.reverbEnabled)
     }
 
     @Test
@@ -89,5 +97,18 @@ class SoundEffectsTest {
         for (frequency in 20..20000 step 37) {
             assertTrue(settings.gainAt(frequency) in -600..600)
         }
+    }
+
+    @Test
+    fun `效果计数只在总开关与强度都开启时生效`() {
+        // 总开关关闭：无论子效果配了多少都不算生效。
+        assertEquals(0, SoundEffectsSettings(enabled = false, spatialEnabled = true, spatialStrength = 500).activeEffectCount)
+        // 总开关打开但全部强度为零：没有实际参与处理的效果。
+        assertEquals(0, SoundEffectsSettings(enabled = true, preset = SoundEffectPreset.ORIGINAL).activeEffectCount)
+        // 空间效果单独生效：计数 1，徽标点亮。
+        assertEquals(1, SoundEffectsSettings(enabled = true, spatialEnabled = true, spatialStrength = 500).activeEffectCount)
+        assertFalse(SoundEffectsSettings(enabled = true, spatialEnabled = false, spatialStrength = 500).hasActiveEffects)
+        // 关掉对应子开关，即使频响有非零增益也不计入。
+        assertEquals(0, SoundEffectsSettings(enabled = true, preset = SoundEffectPreset.ROCK, equalizerEnabled = false).activeEffectCount)
     }
 }

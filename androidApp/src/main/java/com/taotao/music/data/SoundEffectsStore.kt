@@ -33,8 +33,12 @@ class SoundEffectsStore(context: Context) {
         internal fun encode(settings: SoundEffectsSettings): String {
             val safe = settings.normalized()
             return JSONObject().apply {
-                put("schema", 2)
+                put("schema", 3)
                 put("enabled", safe.enabled)
+                put("eqEnabled", safe.equalizerEnabled)
+                put("bassEnabled", safe.bassEnabled)
+                put("spatialEnabled", safe.spatialEnabled)
+                put("reverbEnabled", safe.reverbEnabled)
                 put("preset", safe.preset.name)
                 put("gains", JSONArray(safe.customGains))
                 put("bass", safe.bassStrength)
@@ -48,13 +52,18 @@ class SoundEffectsStore(context: Context) {
             return runCatching {
                 val json = JSONObject(value)
                 val gains = json.optJSONArray("gains")
-                val customGains = if (json.optInt("schema", 1) < 2) {
+                val schema = json.optInt("schema", 1)
+                val customGains = if (schema < 2) {
                     migrateLegacySoundEffectGains(List(5) { gains?.optInt(it, 0) ?: 0 })
                 } else {
                     List(SoundEffectFrequenciesHz.size) { gains?.optInt(it, 0) ?: 0 }
                 }
                 SoundEffectsSettings(
                     enabled = json.optBoolean("enabled", false),
+                    equalizerEnabled = json.optBoolean("eqEnabled", true),
+                    bassEnabled = json.optBoolean("bassEnabled", true),
+                    spatialEnabled = json.optBoolean("spatialEnabled", true),
+                    reverbEnabled = json.optBoolean("reverbEnabled", true),
                     preset = SoundEffectPreset.of(json.optString("preset")),
                     customGains = customGains,
                     bassStrength = json.optInt("bass", 0),

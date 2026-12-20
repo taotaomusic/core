@@ -49,7 +49,6 @@ import com.taotao.music.playerui.theme.TaotaoMiuixTheme
 import com.taotao.music.playerui.theme.TaotaoShapes
 import com.taotao.music.playerui.theme.TaotaoSpacing
 import kotlin.math.roundToInt
-import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.window.WindowBottomSheet
 
@@ -62,16 +61,12 @@ fun SoundEffectsSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val equalizerEnabled = settings.enabled && (!status.sessionReady || status.equalizerAvailable)
-    val bassEnabled = settings.enabled && (!status.sessionReady || status.bassAvailable)
+    val equalizerSupported = !status.sessionReady || status.equalizerAvailable
+    val bassSupported = !status.sessionReady || status.bassAvailable
+    val spatialSupported = !status.sessionReady || status.spatialAvailable
+    val reverbSupported = !status.sessionReady || status.reverbAvailable
+    val equalizerActive = settings.enabled && settings.equalizerEnabled && settings.bandGains.any { it != 0 }
     TaotaoMiuixTheme {
-        // 开启使用品牌色，关闭使用中性灰，避免主题次色使两种状态看起来相同。
-        val effectSwitchColors = SwitchDefaults.switchColors(
-            checkedTrackColor = colors.primary,
-            checkedThumbColor = colors.onPrimary,
-            uncheckedTrackColor = colors.outlineVariant,
-            uncheckedThumbColor = colors.onSurfaceVariant,
-        )
         WindowBottomSheet(show = true, title = "播放音效", onDismissRequest = onDismiss) {
             Column(
                 Modifier.fillMaxWidth()
@@ -82,27 +77,20 @@ fun SoundEffectsSheet(
             ) {
                 Row(
                     Modifier.fillMaxWidth().clip(TaotaoShapes.card)
-                        .background(
-                            if (settings.enabled) colors.primaryContainer else colors.surfaceContainerLow,
-                        )
+                        .background(colors.primaryContainer.copy(alpha = 0.4f))
                         .padding(TaotaoSpacing.md),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        Icons.Default.GraphicEq,
-                        null,
-                        tint = if (settings.enabled) colors.primary else colors.onSurfaceVariant,
-                    )
+                    Icon(Icons.Default.GraphicEq, null, tint = colors.primary)
                     Spacer(Modifier.width(TaotaoSpacing.sm))
                     Column(Modifier.weight(1f)) {
-                        Text("找到喜欢的听感", fontWeight = FontWeight.Bold)
+                        Text("播放音效", fontWeight = FontWeight.Bold)
                         Text(
                             when {
-                                !settings.enabled -> "音效已关闭 · 原始输出"
-                                !status.sessionReady -> "设置已保存 · 播放音乐后生效"
-                                !status.equalizerAvailable && !status.bassAvailable -> "当前设备音效不可用 · 设置已保留"
-                                !status.equalizerAvailable -> "低音增强可用 · 均衡器暂不可用"
-                                else -> "${settings.preset.label} · 实时生效"
+                                !settings.enabled -> "总开关关闭 · 下方选择已保留"
+                                !status.sessionReady -> "配置已保存 · 播放后生效"
+                                settings.activeEffectCount == 0 -> "总开关已开 · 当前没有非零效果"
+                                else -> "${settings.activeEffectCount} 项效果正在处理"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant,
@@ -110,15 +98,19 @@ fun SoundEffectsSheet(
                         )
                     }
                     MiuixSwitch(
-                        colors = effectSwitchColors,
                         checked = settings.enabled,
                         onCheckedChange = { onChange(settings.copy(enabled = it)) },
-                        modifier = Modifier.semantics { contentDescription = "启用播放音效" },
+                        modifier = Modifier.semantics { contentDescription = "全部音效总开关" },
                     )
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(TaotaoSpacing.xs)) {
                     Text("听感预设", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "预设只改均衡曲线。总开关和各项开关分别控制实际播放效果。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
                     SoundEffectPreset.entries.filter { it != SoundEffectPreset.CUSTOM }.chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(TaotaoSpacing.xs)) {
                             row.forEach { preset ->
@@ -126,7 +118,7 @@ fun SoundEffectsSheet(
                                     label = preset.label,
                                     description = preset.description,
                                     selected = settings.preset == preset,
-                                    enabled = equalizerEnabled,
+                                    enabled = equalizerSupported,
                                     onClick = { onChange(settings.copy(preset = preset)) },
                                     modifier = Modifier.weight(1f),
                                 )
@@ -137,11 +129,16 @@ fun SoundEffectsSheet(
                         label = SoundEffectPreset.CUSTOM.label,
                         description = SoundEffectPreset.CUSTOM.description,
                         selected = settings.preset == SoundEffectPreset.CUSTOM,
-                        enabled = equalizerEnabled,
+                        enabled = equalizerSupported,
                         onClick = { onChange(settings.copy(preset = SoundEffectPreset.CUSTOM)) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text("音效场景", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = TaotaoSpacing.xs))
+                    Text(
+                        "场景只选择相关子效果，不会自动打开总开关。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
                     SoundEffectScene.entries.chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(TaotaoSpacing.xs)) {
                             row.forEach { scene ->
@@ -163,7 +160,19 @@ fun SoundEffectsSheet(
                         .background(colors.surface).padding(TaotaoSpacing.md),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("十段均衡器", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        Column(Modifier.weight(1f)) {
+                            Text("十段均衡器", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (settings.equalizerEnabled) "均衡器已选中" else "已跳过均衡处理",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                        MiuixSwitch(
+                            checked = settings.equalizerEnabled,
+                            onCheckedChange = { onChange(settings.copy(equalizerEnabled = it)) },
+                            modifier = Modifier.semantics { contentDescription = "启用均衡器" },
+                        )
                         TextButton(
                             onClick = { onChange(SoundEffectsSettings(enabled = settings.enabled)) },
                         ) { Text("重置音效") }
@@ -172,12 +181,12 @@ fun SoundEffectsSheet(
                         if (status.sessionReady && !status.equalizerAvailable) {
                             "当前音频设备不支持均衡器，或音效正被其他应用占用。"
                         } else {
-                            "拖动即为自定义，切换预设仍会保留你的曲线。"
+                            "拖动即为自定义；关闭此项会保留曲线但旁路均衡器。"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
-                    EqualizerCurve(settings.bandGains, equalizerEnabled)
+                    EqualizerCurve(settings.bandGains, equalizerActive)
                     val labels = SoundEffectFrequenciesHz.map { frequency ->
                         if (frequency >= 1_000) "${frequency / 1_000} kHz" else "$frequency Hz"
                     }
@@ -190,7 +199,7 @@ fun SoundEffectsSheet(
                                 onValueChange = { onChange(settings.withBandGain(index, it.roundToInt() * 100)) },
                                 valueRange = -6f..6f,
                                 steps = 11,
-                                enabled = equalizerEnabled,
+                                enabled = equalizerSupported,
                                 modifier = Modifier.weight(1f).semantics {
                                     contentDescription = "${descriptions[index]}均衡器，${labels[index]}"
                                 },
@@ -200,20 +209,32 @@ fun SoundEffectsSheet(
                                 Modifier.width(48.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 textAlign = TextAlign.End,
-                                color = if (equalizerEnabled) colors.primary else colors.onSurfaceVariant,
+                                color = if (equalizerActive) colors.primary else colors.onSurfaceVariant,
                             )
                         }
                     }
                     HorizontalDivider(Modifier.padding(vertical = TaotaoSpacing.sm))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("低音增强", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        Column(Modifier.weight(1f)) {
+                            Text("低音增强", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (settings.bassEnabled) "低音处理已选中" else "已跳过低音处理",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                        MiuixSwitch(
+                            checked = settings.bassEnabled,
+                            onCheckedChange = { onChange(settings.copy(bassEnabled = it)) },
+                            modifier = Modifier.semantics { contentDescription = "启用低音增强" },
+                        )
                         Text("${settings.bassStrength / 10}%", style = MaterialTheme.typography.labelMedium)
                     }
                     Slider(
                         value = settings.bassStrength / 10f,
                         onValueChange = { onChange(settings.copy(bassStrength = it.roundToInt() * 10)) },
                         valueRange = 0f..100f,
-                        enabled = bassEnabled,
+                        enabled = bassSupported,
                         modifier = Modifier.semantics { contentDescription = "低音增强强度，百分比" },
                     )
                     Text(
@@ -231,7 +252,7 @@ fun SoundEffectsSheet(
                         if (status.sessionReady && !status.spatialAvailable) {
                             "声场展宽需要双声道 PCM；混响在单声道和立体声均可使用。"
                         } else {
-                            "声场展宽保留中置人声；轻混响营造自然空间感。"
+                            "两项可单独启停，强度为零时等同关闭。"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
@@ -242,6 +263,16 @@ fun SoundEffectsSheet(
                     ).forEachIndexed { index, (label, strength, supported) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(label, Modifier.width(88.dp), style = MaterialTheme.typography.labelMedium)
+                            MiuixSwitch(
+                                checked = if (index == 0) settings.spatialEnabled else settings.reverbEnabled,
+                                onCheckedChange = { checked ->
+                                    onChange(
+                                        if (index == 0) settings.copy(spatialEnabled = checked)
+                                        else settings.copy(reverbEnabled = checked),
+                                    )
+                                },
+                                modifier = Modifier.semantics { contentDescription = "启用$label" },
+                            )
                             Slider(
                                 value = strength / 10f,
                                 onValueChange = { value ->
@@ -252,7 +283,7 @@ fun SoundEffectsSheet(
                                     )
                                 },
                                 valueRange = 0f..100f,
-                                enabled = settings.enabled && (!status.sessionReady || supported),
+                                enabled = !status.sessionReady || supported,
                                 modifier = Modifier.weight(1f).semantics {
                                     contentDescription = "${label}强度，百分比"
                                 },
