@@ -2,14 +2,11 @@
  * 音效引擎（桌面端）：Web Audio API 十段 EQ + 预设，预设名与增益值原样对齐安卓端
  * （core/shared/src/commonMain/kotlin/com/taotao/music/model/SoundEffects.kt）。
  *
- * ───────────────────────── 接线说明 ─────────────────────────
- * 【attach(audioElement)】音频元素在 core/desktop/src/state/AppState.tsx:1117（audioRef 绑定的
- * <audio>）。主 agent 在该 audio 元素首次可用后调用一次（例如在 PlayerBar/PlayerDetail 挂载后的
- * useEffect 里：`attachEffects(audioRef.current)`）。注意：MediaElementAudioSourceNode 创建后该
- * 元素的输出只能经引擎链路，attach 一次后不可重复（引擎内部已幂等）。
- * 【面板渲染】在需要入口的地方渲染 <SoundEffectsSheet>（core/desktop/src/effects/SoundEffectsSheet.tsx），
- * 引擎状态通过 subscribe() 驱动，无需额外 props。
- * ─────────────────────────────────────────────────────────────
+ * 只接入专供音效使用、已配置跨源读取的音频元素；原生直放元素不得交给本引擎。
+ * MediaElementAudioSourceNode 创建后会永久接管该元素的输出，滤波器归零或
+ * disconnect 都不能恢复原生输出。音频路由负责在跨源读取失败时切回独立的直放元素。
+ * 播放时显式调用 resumeEffects 唤醒上下文，再通过 setEffectsPlaybackActive
+ * 标记实际路由；链路已创建与音效正在播放是两个独立状态。
  *
  * 单位说明：安卓端增益单位是毫贝（100 mB = 1 dB），BiquadFilterNode 用 dB，
  * 引擎在应用时统一除以 100。
@@ -115,12 +112,18 @@ interface EffectChain {
   ctx: AudioContext;
   source: MediaElementAudioSourceNode;
   filters: BiquadFilterNode[];
+  /** 初始化失败后可能只保留直通连接，此时不能报告均衡器可用。 */
+  ready: boolean;
 }
 
-/** 全局单例：多个面板共享同一条 EQ 链。 */
+/** 当前选择的 EQ 链，多个面板共享其设置与状态。 */
 let chain: EffectChain | null = null;
+// 同一媒体元素只能创建一次 source；保留已有链，兼容重复挂载和元素复用。
+const elementChains = new WeakMap<HTMLAudioElement, EffectChain>();
 let currentSettings: SoundEffectsSettings = loadSettings();
 const listeners = new Set<() => void>();
+let effectsPlaybackActive = false;
+const playbackListeners = new Set<() => void>();
 
 /** 通知所有订阅者（面板用 useSyncExternalStore 消费）。 */
 function notify(): void {
@@ -163,28 +166,25 @@ export function effectiveGains(settings: SoundEffectsSettings): number[] {
 }
 
 /**
- * 接线入口：把 <audio> 元素接进 EQ 链。主 agent 在 audio 元素创建后调用一次。
- * 幂等：同一元素重复调用不会重建链路；不同元素会先释放旧链。
- * AudioContext 创建即激活（Tauri webview 无自动播放策略限制；即便浏览器限制，
- * 也会在用户播放动作后自动 resume）。
+ * 接入音效专用元素，返回均衡器链是否可用；重复传入同一元素会复用已有链。
+ * 此操作不保证 AudioContext 已运行，播放入口还必须调用 resumeEffects。
+ * 已创建 source 的元素不能恢复原生输出，调用方必须保留独立的直放元素作为回退。
  */
-export function attachEffects(audioElement: HTMLAudioElement): void {
-  if (chain && chain.source.mediaElement === audioElement) return;
-  if (chain) {
-    try {
-      chain.source.disconnect();
-      chain.filters.forEach((f) => f.disconnect());
-      void chain.ctx.close();
-    } catch {
-      // 旧链路释放失败不影响新链路建立。
-    }
-    chain = null;
+export function attachEffects(audioElement: HTMLAudioElement): boolean {
+  const existing = elementChains.get(audioElement);
+  if (existing) {
+    chain = existing;
+    return existing.ready && existing.ctx.state !== "closed";
   }
+  let ctx: AudioContext | null = null;
+  let source: MediaElementAudioSourceNode | null = null;
+  const filters: BiquadFilterNode[] = [];
   try {
-    const ctx = new AudioContext();
-    const source = ctx.createMediaElementSource(audioElement);
-    const filters = EFFECT_FREQUENCIES_HZ.map((freq, index) => {
-      const filter = ctx.createBiquadFilter();
+    const context = new AudioContext();
+    ctx = context;
+    EFFECT_FREQUENCIES_HZ.forEach((freq, index) => {
+      const filter = context.createBiquadFilter();
+      filters.push(filter);
       // 低 2 段（31/62 Hz）用 lowshelf，最高段（16 kHz）用 highshelf，
       // 中间用 peaking（Q=1.1 接近倍频程带宽），保证曲线平滑。
       if (index < 2) {
@@ -198,39 +198,110 @@ export function attachEffects(audioElement: HTMLAudioElement): void {
         filter.frequency.value = freq;
         filter.Q.value = 1.1;
       }
-      return filter;
     });
-    // source → 10 个滤波器串联 → destination；0 dB 时等于直通。
-    let node: AudioNode = source;
-    for (const filter of filters) {
-      node.connect(filter);
-      node = filter;
+    // 先完成滤波器连接，最后才创建不可撤销的媒体 source，缩小失败影响范围。
+    for (let i = 0; i < filters.length; i++) {
+      filters[i].connect(filters[i + 1] ?? context.destination);
     }
-    node.connect(ctx.destination);
-    chain = { ctx, source, filters };
+    source = context.createMediaElementSource(audioElement);
+    source.connect(filters[0]);
+    chain = { ctx: context, source, filters, ready: true };
+    elementChains.set(audioElement, chain);
     applyToChain(currentSettings);
+    return true;
   } catch (err) {
-    // 个别环境不支持 MediaElementAudioSourceNode：音效不可用但播放不受影响。
-    console.warn("[effects] 音效链路建立失败，播放继续但音效不生效", err);
+    // source 已接管输出时不能直接丢弃上下文，尽量保留 destination 直通连接。
+    for (const filter of filters) {
+      try {
+        filter.disconnect();
+      } catch {
+        // 继续清理其他节点。
+      }
+    }
     chain = null;
+    if (ctx && source) {
+      try {
+        source.disconnect();
+      } catch {
+        // 即便旧连接清理失败，仍尝试保留输出通路。
+      }
+      try {
+        source.connect(ctx.destination);
+      } catch {
+        // 调用方会根据 false 切回独立的原生直放元素。
+      }
+      chain = { ctx, source, filters: [], ready: false };
+      elementChains.set(audioElement, chain);
+    } else if (ctx) {
+      // 尚未接管媒体元素，可以关闭未使用的上下文；关闭失败也不能遗留拒绝。
+      try {
+        void ctx.close().catch(() => {});
+      } catch {
+        // 部分实现可能同步抛错。
+      }
+    }
+    console.warn("[effects] 音效链路建立失败，请切换原生直放", err);
+    return false;
   }
+}
+
+/** 显式唤醒当前音效上下文；拒绝、关闭或一秒内未完成时返回 false。 */
+export async function resumeEffects(): Promise<boolean> {
+  const target = chain;
+  if (!target?.ready || target.ctx.state === "closed") return false;
+  if (target.ctx.state === "running") return true;
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (running: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(running);
+    };
+    const timer = setTimeout(() => finish(false), 1000);
+    try {
+      void target.ctx.resume().then(
+        () => finish(chain === target && target.ctx.state === "running"),
+        () => finish(false),
+      );
+    } catch {
+      finish(false);
+    }
+  });
 }
 
 /** 把当前设置写进滤波器节点：总开关关闭时所有增益归 0 dB（直通）。 */
 function applyToChain(settings: SoundEffectsSettings): void {
-  if (!chain) return;
+  if (!chain || !chain.ready || chain.ctx.state === "closed") return;
   const gains = effectiveGains(settings);
   const applyGain = settings.enabled && settings.equalizerEnabled;
   chain.filters.forEach((filter, i) => {
     const db = applyGain ? gains[i] / 100 : 0;
     filter.gain.setTargetAtTime(db, chain!.ctx.currentTime, 0.02);
   });
-  if (chain.ctx.state === "suspended") void chain.ctx.resume();
 }
 
-/** 引擎是否成功接入了音频元素（面板用来提示不可用状态）。 */
+/** 是否已有链路接管媒体元素；实际输出是否使用音效另见 isEffectsPlaybackActive。 */
 export function isEngineAttached(): boolean {
   return chain !== null;
+}
+
+/** 由音频路由报告实际是否选择音效输出，不能仅凭设置开关推断。 */
+export function setEffectsPlaybackActive(active: boolean): void {
+  if (effectsPlaybackActive === active) return;
+  effectsPlaybackActive = active;
+  for (const listener of playbackListeners) listener();
+}
+
+/** 实际输出是否正在经过音效路由。 */
+export function isEffectsPlaybackActive(): boolean {
+  return effectsPlaybackActive;
+}
+
+/** 独立订阅实际路由变化，避免设置订阅者因状态通知再次切换路由。 */
+export function subscribeEffectsPlayback(listener: () => void): () => void {
+  playbackListeners.add(listener);
+  return () => playbackListeners.delete(listener);
 }
 
 /** 取消订阅辅助：React 的 cleanup 里调用。 */

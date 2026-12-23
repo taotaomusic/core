@@ -837,6 +837,8 @@ jobs:
           key: desktop
       - name: 安装前端依赖
         run: npm install
+      - name: 验证音频路由回归
+        run: npm test
       - name: 自动版本号（根 VERSION 定 MAJOR.MINOR，PATCH=构建号）
         shell: bash
         run: |
