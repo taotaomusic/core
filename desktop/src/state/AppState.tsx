@@ -26,7 +26,7 @@ import {
   setMediaPositionState,
   updateMediaMetadata,
 } from "../main/mediaSession";
-import { attachEffects } from "../effects/effectsEngine";
+import { AudioOutput } from "../main/audioOutput";
 
 /** 重复播放模式：off 播完即停；all 列表循环；one 单曲循环。 */
 export type RepeatMode = "off" | "all" | "one";
@@ -228,7 +228,11 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
   onExpiredRef.current = onExpired;
 
   // ---- 播放器状态 ----
-  const audioRef = useRef<HTMLAudioElement>(null);
+  // 普通播放与音效使用独立元素；audioRef 始终指向当前输出，普通元素永不接入 Web Audio。
+  const nativeAudioRef = useRef<HTMLAudioElement>(null);
+  const effectsAudioRef = useRef<HTMLAudioElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const outputRef = useRef<AudioOutput | null>(null);
   const [queue, setQueue] = useState<Song[]>([]);
   const [index, setIndex] = useState(-1);
   // queue/index 的镜像 ref：ended/next 等异步回调读取，避免闭包取到旧值
@@ -236,6 +240,8 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
   const indexRef = useRef(-1);
   // 播放请求代数：快速切歌时只让最后一次 resolveLink 的结果生效
   const playGenRef = useRef(0);
+  // 解析直链或切换音效期间元素会短暂暂停，播放意图独立保存，保证暂停始终有效。
+  const playIntentRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -512,6 +518,7 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
       const list = queueRef.current;
       if (i < 0 || i >= list.length) return;
       const song = list[i];
+      playIntentRef.current = true;
       // 播放开始即后台补拉当前曲缺失的高潮区间（不阻塞、不等待，与 resolveLink 并行）
       ensureCurrentRefrain(song, i);
       // 换歌/重播前先把旧会话快照落 outbox 并异步发送。此时 el.src 还没换、
@@ -530,11 +537,11 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
         const link = await resolveLink(song, preferredQualityRef.current);
         if (gen !== playGenRef.current) return; // 已有更新的播放请求，丢弃过期结果
         setActiveQuality(link.quality);
-        const el = audioRef.current;
-        if (!el) return;
-        el.src = link.url;
-        await el.play();
-        // 播放真正开始后才开会话：resolveLink 失败或被更新的请求取代时不动会话。
+        const output = outputRef.current;
+        if (!output) return;
+        const el = await output.load(link.url, 0, playIntentRef.current);
+        if (gen !== playGenRef.current) return;
+        // 音源就绪后才开会话：resolveLink 失败或被更新的请求取代时不动会话。
         // playAt 的语义是「从头播放这首歌」：即使同 key（对当前曲再次点播放）也是
         // 显式重播意图，旧会话终结、另起新会话（暂停/恢复走 togglePlay 不经这里）。
         // 开新会话前补一次快照，把旧会话在 resolveLink 期间多累计的部分带上。
@@ -548,6 +555,7 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
         }
         // 快速切歌/暂停引发的中断不算播放错误
         if (e instanceof DOMException && e.name === "AbortError") return;
+        playIntentRef.current = false;
         const msg = readableError(e);
         setPlayError(msg);
         toast(msg);
@@ -681,15 +689,29 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
     }
   }, [playAt]);
 
+  const pausePlayback = useCallback(() => {
+    playIntentRef.current = false;
+    outputRef.current?.pause();
+    isPlayingRef.current = false;
+    setIsPlaying(false);
+    flushSession();
+  }, [flushSession]);
+
   const togglePlay = useCallback(() => {
-    const el = audioRef.current;
-    if (!el || !el.src) return;
-    if (el.paused) {
-      void el.play().catch(() => {});
+    if (indexRef.current < 0) return;
+    if (!playIntentRef.current) {
+      playIntentRef.current = true;
+      void outputRef.current?.play().catch((e) => {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+        pausePlayback();
+        const msg = readableError(e);
+        setPlayError(msg);
+        toast(msg);
+      });
     } else {
-      el.pause();
+      pausePlayback();
     }
-  }, []);
+  }, [toast, pausePlayback]);
 
   /**
    * 设置播放音量（0-1）：同步到音频元素并持久化到 localStorage。
@@ -758,8 +780,6 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
         }
         return;
       }
-      // 换源前记下当前进度，新直链就绪后恢复，听感不中断
-      const pos = el.currentTime;
       const gen = ++playGenRef.current;
       try {
         const link = await resolveLink(song, quality);
@@ -769,17 +789,18 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
           // 服务端沿阶梯降级：实际档位低于请求时明确告知
           toast(`该档位不可用，已降级到 ${labelOfQuality(link.quality)}`);
         }
-        // 换源续播：先换 src，再恢复进度，最后继续播放
-        el.src = link.url;
-        el.currentTime = pos;
-        setPosition(pos);
-        await el.play();
+        // 直链请求期间仍可能在播放/切音效，使用换源这一刻的元素进度和最新播放意图。
+        const output = outputRef.current;
+        if (!output) return;
+        const active = await output.load(link.url, output.current.currentTime, playIntentRef.current);
+        if (gen !== playGenRef.current) return;
+        setPosition(active.currentTime);
         // 音质换源仍是同一首歌：复用会话、累计不清零（暂停/恢复/seek/换源都不换会话）；
         // 仅当无会话（如刚播完被终结）或键不符时补开新会话。lastAudioPos 取恢复后的
         // 真实位置，换 src 引起的位置跳变不会误算进收听时长
         const key = songKeyOf(song);
         if (!sessionRef.current || sessionRef.current.songKey !== key) {
-          sessionRef.current = makePlaybackSession(song, el);
+          sessionRef.current = makePlaybackSession(song, active);
         }
       } catch (e) {
         if (gen !== playGenRef.current) return;
@@ -834,10 +855,10 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
       return;
     }
     // 否则立即暂停（无音源时 pause 为空操作，仅给出提示）
-    if (el && el.src) el.pause();
+    pausePlayback();
     setSleepRemainingSec(null);
     toast("定时关闭：已暂停播放");
-  }, [toast]);
+  }, [toast, pausePlayback]);
 
   /**
    * 设置定时关闭：minutes>0 启动倒计时（清掉旧 interval 与「播完再停」等待态）；
@@ -1041,37 +1062,51 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
   // 音量：初次挂载把持久化的音量施加到音频元素（JSX 里不能直接写 volume 的受控语义，
   // 且换 src 不会重置 volume，之后由 setVolume 单向同步即可，无需依赖数组随动）
   useEffect(() => {
-    const el = audioRef.current;
-    if (el) el.volume = volume;
+    if (nativeAudioRef.current) nativeAudioRef.current.volume = volume;
+    if (effectsAudioRef.current) effectsAudioRef.current.volume = volume;
     // 仅挂载时初始化一次；后续变更由 setVolume 直写元素
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 音效 EQ 引擎：挂载时把 <audio> 元素交给引擎接 BiquadFilter 链（幂等，重复调用安全）。
-  // 必须在首次播放前完成 attach，否则 <audio> 输出不走引擎链路；挂载必然早于任何 playAt
+  // 跨域 CDN 的 no-cors 音频接入 Web Audio 会被强制静音。普通播放保留原生输出；
+  // 开启有效 EQ 才尝试另一只匿名跨域元素，音源不支持时由路由自动回退。
   useEffect(() => {
-    const el = audioRef.current;
-    if (el) attachEffects(el);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const native = nativeAudioRef.current;
+    const effects = effectsAudioRef.current;
+    if (!native || !effects) return;
+    const output = new AudioOutput(native, effects, (active) => {
+      audioRef.current = active;
+    }, () => toast("当前音源暂不支持音效，已切回普通播放"));
+    outputRef.current = output;
+    audioRef.current = output.current;
+    return () => {
+      output.dispose();
+      outputRef.current = null;
+      audioRef.current = null;
+    };
+  }, [toast]);
 
   // ---- 音频元素事件：isPlaying/进度全部以元素事件为准 ----
 
   const handleTimeUpdate = (e: SyntheticEvent<HTMLAudioElement>) => {
+    if (e.currentTarget !== audioRef.current) return;
     // 先结算真实位置增量（跨 15 秒边界时会触发周期快照），再更新界面进度
     accruePlayback();
     setPosition(e.currentTarget.currentTime);
   };
 
-  const syncDuration = () => {
-    const el = audioRef.current;
-    if (!el) return;
+  const syncDuration = (e: SyntheticEvent<HTMLAudioElement>) => {
+    const el = e.currentTarget;
+    if (el !== audioRef.current) return;
     setDuration(Number.isFinite(el.duration) ? el.duration : 0);
   };
 
   // 播完：定时关闭「播完再停」等待态优先于 repeat（单曲循环也不续播）；
   // one 重播当前；all 到尾回 0 继续；off 最后一首停住，其余进入下一首
-  const handleEnded = () => {
+  const handleEnded = (e: SyntheticEvent<HTMLAudioElement>) => {
+    if (e.currentTarget !== audioRef.current) return;
+    playIntentRef.current = false;
+    outputRef.current?.pause();
     // 自然播完：先按完成口径 flush（completed=true + durationSeconds 取整）并终结会话，
     // 防止其后的暂停/切歌快照把同 sessionId 的 completed 覆盖回去
     flushSession({ completed: true });
@@ -1079,7 +1114,7 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
     if (sleepPendingStop) {
       const el = audioRef.current;
       if (el) {
-        el.pause();
+        pausePlayback();
         el.currentTime = 0;
       }
       setSleepPendingStop(false);
@@ -1094,7 +1129,14 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
       if (replay) sessionRef.current = makePlaybackSession(replay, el);
       if (el) {
         el.currentTime = 0;
-        void el.play().catch(() => {});
+        playIntentRef.current = true;
+        void outputRef.current?.play().catch((error) => {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          pausePlayback();
+          const msg = readableError(error);
+          setPlayError(msg);
+          toast(msg);
+        });
       }
       return;
     }
@@ -1102,10 +1144,31 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
   };
 
   // 音频元素自身加载失败（直链失效等）：只在确有音源时写入错误，避免空元素噪声
-  const handleAudioError = () => {
-    const el = audioRef.current;
-    if (!el || !el.src) return;
+  const handleAudioError = (e: SyntheticEvent<HTMLAudioElement>) => {
+    const el = e.currentTarget;
+    // 音效元素的 CORS/加载失败由路由回退处理，不能提前显示整首歌加载失败。
+    if (el !== audioRef.current || el === effectsAudioRef.current || !el.src) return;
+    pausePlayback();
     setPlayError("音频加载失败，请尝试重新播放");
+  };
+
+  const audioEvents = {
+    onTimeUpdate: handleTimeUpdate,
+    onDurationChange: syncDuration,
+    onLoadedMetadata: syncDuration,
+    onPlay: (e: SyntheticEvent<HTMLAudioElement>) => {
+      if (e.currentTarget !== audioRef.current || e.currentTarget.paused) return;
+      isPlayingRef.current = true;
+      setIsPlaying(true);
+    },
+    onPause: (e: SyntheticEvent<HTMLAudioElement>) => {
+      if (e.currentTarget !== audioRef.current || !e.currentTarget.paused) return;
+      isPlayingRef.current = false;
+      setIsPlaying(false);
+      flushSession();
+    },
+    onEnded: handleEnded,
+    onError: handleAudioError,
   };
 
   const value: AppContextValue = {
@@ -1157,26 +1220,8 @@ export function AppProvider(props: { children: ReactNode; onExpired: () => void 
     <AppContext.Provider value={value}>
       {children}
       {toastMsg ? <div className="snackbar">{toastMsg}</div> : null}
-      <audio
-        ref={audioRef}
-        hidden
-        onTimeUpdate={handleTimeUpdate}
-        onDurationChange={syncDuration}
-        onLoadedMetadata={syncDuration}
-        onPlay={() => {
-          isPlayingRef.current = true;
-          setIsPlaying(true);
-        }}
-        onPause={() => {
-          isPlayingRef.current = false;
-          setIsPlaying(false);
-          // 暂停即快照上报一次（先落 outbox 再异步发）；切歌换 src 引发的 pause
-          // 也会走到这里，服务端按 sessionId 幂等 upsert，重复快照无害
-          flushSession();
-        }}
-        onEnded={handleEnded}
-        onError={handleAudioError}
-      />
+      <audio ref={nativeAudioRef} hidden {...audioEvents} />
+      <audio ref={effectsAudioRef} crossOrigin="anonymous" hidden {...audioEvents} />
     </AppContext.Provider>
   );
 }

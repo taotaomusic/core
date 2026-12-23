@@ -1,19 +1,18 @@
 /**
  * 音效面板（桌面端）：总开关、听感预设、十段 EQ 滑条（自定义模式）与当前生效状态。
  *
- * ───────────────────────── 接线说明 ─────────────────────────
- * 引擎依赖 audio 元素接线：主 agent 在 AppState 的 audioRef（AppState.tsx:1117）
- * 可用后调用一次 attachEffects(audioRef.current)（见 effectsEngine.ts 顶部说明）。
- * 本面板自身零依赖接线：在任意入口（如 PlayerBar 附近）以
- *   const [showEffects, setShowEffects] = useState(false);
- *   {showEffects && <SoundEffectsSheet onClose={() => setShowEffects(false)} />}
- * 渲染即可。设置持久化在 localStorage（key: taotao.desktop.soundEffects.v1），
- * 引擎模块加载时自动恢复，无需额外调用。
- * ─────────────────────────────────────────────────────────────
+ * 设置由音效引擎持久化；实际是否经过均衡器由音频路由报告，
+ * CDN 不支持音效时保留设置并回退普通播放。
  */
 
-import { useEffect, useState } from "react";
-import { isEngineAttached, EFFECT_FREQUENCIES_HZ, GAIN_MAX_MB, GAIN_MIN_MB } from "./effectsEngine";
+import { useSyncExternalStore } from "react";
+import {
+  isEffectsPlaybackActive,
+  subscribeEffectsPlayback,
+  EFFECT_FREQUENCIES_HZ,
+  GAIN_MAX_MB,
+  GAIN_MIN_MB,
+} from "./effectsEngine";
 import { SOUND_EFFECT_PRESETS, type SoundEffectPresetId } from "./effectsEngine";
 import { useSoundEffects } from "./effectsState";
 import { IconClose } from "../main/icons";
@@ -22,12 +21,7 @@ import "./effects.css";
 /** 音效面板 props：只带关闭回调，状态全部来自引擎订阅。 */
 export function SoundEffectsSheet({ onClose }: { onClose: () => void }) {
   const { settings, gains, setEnabled, setEqualizerEnabled, selectPreset, setBandGain } = useSoundEffects();
-  // 挂载后确认引擎是否接上了 audio 元素，用于不可用提示。
-  const [attached, setAttached] = useState(isEngineAttached());
-  useEffect(() => {
-    const id = window.setInterval(() => setAttached(isEngineAttached()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+  const active = useSyncExternalStore(subscribeEffectsPlayback, isEffectsPlaybackActive);
 
   const activeCount =
     settings.enabled && settings.equalizerEnabled && gains.some((g) => g !== 0) ? 1 : 0;
@@ -112,17 +106,16 @@ export function SoundEffectsSheet({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* 当前生效状态 */}
-        <div className={`fx-status${activeCount === 0 ? " off" : ""}`}>
-          {activeCount > 0
+        <div className={`fx-status${!active ? " off" : ""}`}>
+          {activeCount > 0 && active
             ? "音效已生效：均衡器处理中"
             : !settings.enabled
               ? "音效已关闭"
-              : settings.equalizerEnabled
-                ? "均衡曲线全为零，等效直通"
-                : "均衡器已单独关闭"}
-          {!attached && settings.enabled && (
-            <div className="fx-status off">当前播放器未接入音效链路（attach 尚未完成），调整会先保存、接入后生效。</div>
-          )}
+              : !settings.equalizerEnabled
+                ? "均衡器已单独关闭"
+                : activeCount === 0
+                  ? "均衡曲线全为零，普通播放"
+                  : "音效设置已保存；音源支持时自动启用，否则使用普通播放"}
         </div>
       </div>
     </div>
